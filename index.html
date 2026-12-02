@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mis Gastos</title>
+<meta name="description" content="Apunta tus gastos, mira tu ahorro y recibe el cierre de cada mes y de cada año.">
+<meta name="theme-color" content="#eef2f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1412" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 100 100" role="img" aria-label="Logo de Mis Gastos"><rect width="100" height="100" rx="22" fill="#F3F5F8"/><rect x="0.75" y="0.75" width="98.5" height="98.5" rx="21.5" fill="none" stroke="#D5DCE6" stroke-width="1.5"/><path d="M69 33A24 24 0 1 0 69 67" stroke="#2F527F" stroke-width="10" fill="none" stroke-linecap="round"/><path d="M22 44h30M22 56h30" stroke="#E8C877" stroke-width="7" stroke-linecap="round"/><path d="M69 30c1-8 7-12 15-11-1 8-7 12-15 11z" fill="#E8C877"/></svg>
+      <div>
+        <h1>Mis Gastos</h1>
+        <button class="sync" id="sync" type="button" data-mode="local" aria-label="Conexión con GitHub"><span class="dot"></span><span id="syncTxt">Solo en este dispositivo</span></button>
+      </div>
+    </div>
+    <div class="month" id="monthNav">
+      <button id="prev" type="button" aria-label="Mes anterior">‹</button>
+      <span id="monthName"></span>
+      <button id="next" type="button" aria-label="Mes siguiente">›</button>
+    </div>
+  </header>
+
+  <div class="banner aviso-export" id="avisoExport" role="status" hidden>
+    <p id="avisoExportTxt"></p>
+    <button class="go" type="button" id="avisoExportBtn">Descargar Excel</button>
+    <button class="x" type="button" id="avisoExportX" aria-label="Cerrar aviso">✕</button>
+  </div>
+
+  <!-- ============ INICIO ============ -->
+  <div class="tab" id="tab-inicio" data-tab="inicio">
+    <div id="banners" class="banners"></div>
+
+    <div class="demo" id="demo" hidden>Estos son <b>movimientos de ejemplo</b> para que veas cómo funciona. Desaparecen en cuanto apuntes el primero tuyo con el botón <b>+</b>.</div>
+
+    <section class="panel" aria-label="Resumen del mes">
+      <div class="total">
+        <div>
+          <div class="label">Gastado este mes</div>
+          <div class="big" id="total">0,00 €</div>
+        </div>
+        <label class="budget">Presupuesto del mes <input id="budget" inputmode="decimal" aria-label="Presupuesto mensual en euros"> €</label>
+      </div>
+      <div class="bar" id="bar"><i id="barFill" style="width:0"></i></div>
+      <div class="barnote" id="barNote"></div>
+      <div class="saving" id="saving"></div>
+      <div class="yearline" id="yearLine" hidden></div>
+      <div class="stats">
+        <div><span class="label" id="avgLabel">Media diaria</span><span class="num" id="avg">–</span></div>
+        <div><span class="label" id="projLabel">Previsión a fin de mes</span><span class="num" id="proj">–</span></div>
+        <div><span class="label">Movimientos</span><span class="num" id="count">0</span></div>
+      </div>
+      <div class="delta" id="delta"></div>
+    </section>
+
+    <section class="panel" aria-label="Recibos por confirmar" id="pendPanel" hidden>
+      <div class="label">Recibos por confirmar</div>
+      <p class="note">Se han apuntado con un importe aproximado. Toca cada uno para poner el importe real.</p>
+      <div id="pendList" class="minilist"></div>
+    </section>
+
+    <section class="panel" aria-label="Próximos cargos" id="proxPanel" hidden>
+      <div class="listhead"><div class="label">Próximos 7 días</div><span class="proxtot" id="proxTot"></span></div>
+      <div id="proxList" class="minilist"></div>
+    </section>
+
+    <section class="panel" aria-label="Por categoría">
+      <div class="label">En qué se va el dinero</div>
+      <div class="cats" id="cats"></div>
+    </section>
+  </div>
+
+  <!-- ============ MOVIMIENTOS ============ -->
+  <div class="tab" id="tab-movs" data-tab="movs" hidden>
+    <section class="panel" aria-label="Movimientos">
+      <div class="listhead">
+        <div class="label">Movimientos</div>
+        <button class="link" type="button" id="expFilt">Exportar lo filtrado</button>
+      </div>
+      <div class="filters">
+        <input id="q" type="search" placeholder="Buscar: Mercadona, cine, 24,00…" aria-label="Buscar movimientos">
+        <div class="selects">
+          <select id="fAmbito" aria-label="Periodo"><option value="mes">Mes que ves</option><option value="ano">Año que ves</option><option value="todo">Todo</option></select>
+          <select id="fTipo" aria-label="Tipo"><option value="">Todos los tipos</option><option value="gasto">Solo gastos</option><option value="ingreso">Solo ingresos</option><option value="retirada">Retiradas de efectivo</option><option value="fijo">Solo fijos</option><option value="pend">Por confirmar</option></select>
+          <select id="fCat" aria-label="Categoría"></select>
+          <select id="fPago" aria-label="Forma de pago"></select>
+        </div>
+        <button class="link" type="button" id="fLimpiar" hidden>Quitar filtros</button>
+      </div>
+      <div class="filtsum" id="filtSum"></div>
+      <div id="list"></div>
+      <button class="ghost more" type="button" id="more" hidden>Mostrar más</button>
+    </section>
+  </div>
+
+  <!-- ============ INFORMES ============ -->
+  <div class="tab" id="tab-informes" data-tab="informes" hidden>
+    <section class="panel" aria-label="Situación financiera">
+      <div class="label">Situación financiera</div>
+      <div class="btns">
+        <button class="ghost" type="button" id="openMonth">Resumen del mes<small id="openMonthSub"></small></button>
+        <button class="ghost" type="button" id="openYear">Resumen del año<small id="openYearSub"></small></button>
+      </div>
+    </section>
+
+    <section class="panel" aria-label="Exportar e importar">
+      <div class="label">Exportar e importar</div>
+      <div class="exp">
+        <div class="seg" role="radiogroup" aria-label="Qué periodo">
+          <label><input type="radio" name="rango" id="rMes" value="mes" checked><span id="rMesTxt">Este mes</span></label>
+          <label><input type="radio" name="rango" id="rAno" value="ano"><span id="rAnoTxt">Este año</span></label>
+          <label><input type="radio" name="rango" id="rTodo" value="todo"><span>Todo</span></label>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Qué datos">
+          <label><input type="radio" name="tipo" id="tXls" value="xlsx" checked><span>Excel con gráficos</span></label>
+          <label><input type="radio" name="tipo" id="tMov" value="mov"><span>Movimientos (CSV)</span></label>
+          <label><input type="radio" name="tipo" id="tRes" value="res"><span>Resumen por meses (CSV)</span></label>
+          <label><input type="radio" name="tipo" id="tPre" value="pre"><span>Presupuestos (CSV)</span></label>
+        </div>
+        <p class="note" id="expNote"></p>
+        <button class="primary" type="button" id="expBtn">Descargar Excel</button>
+        <button class="ghost" type="button" id="impBtn">Importar CSV de movimientos<small>Vale el de esta app, el de la versión de Claude y extractos sencillos del banco. Lo repetido no se duplica.</small></button>
+        <input type="file" id="impFile" accept=".csv,text/csv" hidden>
+      </div>
+    </section>
+  </div>
+
+  <!-- ============ AJUSTES ============ -->
+  <div class="tab" id="tab-ajustes" data-tab="ajustes" hidden>
+    <section class="panel" aria-label="Ajustes">
+      <div class="label">Ajustes</div>
+      <div class="btns col">
+        <button class="ghost" type="button" id="openConexion">Conexión con GitHub<small id="conexSub"></small></button>
+        <button class="ghost" type="button" id="openFijos">Gastos e ingresos fijos<small id="fijosSub"></small></button>
+        <button class="ghost" type="button" id="openCats">Categorías y presupuestos<small id="catsSub"></small></button>
+      </div>
+    </section>
+  </div>
+</div>
+
+<button class="fab" id="fab" type="button" aria-label="Apuntar un movimiento">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+</button>
+
+<nav class="tabbar" aria-label="Secciones">
+  <button type="button" data-go="inicio" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg><span>Inicio</span></button>
+  <button type="button" data-go="movs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg><span>Movimientos</span></button>
+  <button type="button" data-go="informes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg><span>Informes</span></button>
+  <button type="button" data-go="ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span>Ajustes</span></button>
+</nav>
+
+<!-- Alta de un movimiento -->
+<dialog id="alta" aria-labelledby="altaTitle">
+  <form class="sheet alta" id="addForm" autocomplete="off" method="dialog">
+    <div class="shead">
+      <div><div class="label">Nuevo movimiento</div><h2 id="altaTitle">Apuntar</h2></div>
+      <button class="close" type="button" id="altaCerrar" aria-label="Cerrar">✕</button>
+    </div>
+    <div class="seg sm" role="radiogroup" aria-label="Tipo de movimiento">
+      <label><input type="radio" name="tipoNuevo" id="tnGasto" value="gasto" checked><span>Gasto</span></label>
+      <label><input type="radio" name="tipoNuevo" id="tnIng" value="ingreso"><span>Ingreso</span></label>
+      <label><input type="radio" name="tipoNuevo" id="tnRet" value="retirada"><span>Sacar efectivo</span></label>
+    </div>
+    <div class="amount"><input id="amount" inputmode="decimal" enterkeyhint="next" placeholder="0,00" aria-label="Importe"><span>€</span></div>
+    <div class="concepto">
+      <input id="note" placeholder="Concepto: Mercadona, gasolina…" maxlength="80" aria-label="Concepto" enterkeyhint="done" autocomplete="off" autocapitalize="sentences">
+      <div class="sugs" id="sugs" aria-label="Conceptos frecuentes"></div>
+    </div>
+    <div id="catBlock">
+      <span class="label">Categoría</span>
+      <div class="chips" id="chips" role="group" aria-label="Categoría"></div>
+    </div>
+    <div class="pagos" id="pagoBlock">
+      <span class="label">Forma de pago</span>
+      <div class="chips sm" id="pagoChips" role="group" aria-label="Forma de pago"></div>
+    </div>
+    <p class="note" id="retNote" hidden>Sacar dinero del cajero no es un gasto: lo que pagues después en efectivo apúntalo como gasto con forma de pago «Efectivo».</p>
+    <label class="campo fecha">Fecha<input id="date" type="date"></label>
+    <p class="err" id="err" role="status"></p>
+    <button class="primary" type="submit" id="addBtn">Añadir gasto</button>
+  </form>
+</dialog>
+
+<div class="ov" id="ov" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" tabindex="-1"></div></div>
+
+<dialog id="ajustes" aria-labelledby="ajTitle">
+  <form class="sheet aj" method="dialog" autocomplete="off" onsubmit="return false">
+    <div class="shead"><div><div class="label">Guardar en GitHub</div><h2 id="ajTitle">Conexión</h2></div><button class="close" type="button" id="ajCerrar" aria-label="Cerrar">✕</button></div>
+    <p class="estado" id="ajEstado" role="status"></p>
+    <label class="campo">Tu usuario de GitHub<input id="ajOwner" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="tu-usuario"></label>
+    <label class="campo">Repositorio de datos<input id="ajRepo" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label class="campo">Token<input id="ajToken" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="github_pat_…"></label>
+    <label class="campo">Nombre de este dispositivo<input id="ajNombre" placeholder="Móvil, Portátil…"><small>Aparece en el historial de cambios de GitHub.</small></label>
+    <div class="sbtns">
+      <button class="primary" type="button" id="ajConectar">Conectar</button>
+      <button class="ghost" type="button" id="ajSync">Sincronizar ahora</button>
+      <button class="ghost" type="button" id="ajDesconectar">Desconectar</button>
+    </div>
+    <p class="note">El token se guarda solo en este dispositivo y únicamente se envía a GitHub. Si cambias de móvil, vuelve a conectarte con los mismos datos.</p>
+  </form>
+</dialog>
+<div class="toast" id="toast" hidden role="status"><span id="toastTxt"></span><button type="button" id="toastBtn" hidden></button></div>
+<script src="app.js"></script>
+</body>
+</html>
